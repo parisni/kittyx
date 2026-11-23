@@ -118,7 +118,7 @@ shadow-utils. Full pattern reference: the
 ### Scrollback Viewer
 - **Terminal scrollback integration**: View terminal scrollback buffer in Helix overlay
 - **Command output viewer**: With `--cmd <window id>`, view a prompt and its output in Helix overlay, cut from the scrollback at the shell integration prompt marks. It shows, in order:
-  - the prompt selected with `kittens/prompts.py` (`alt-[` / `alt-]`, one prompt at a time from the last, prompts without output included), until a command runs;
+  - the prompt selected with `kittens/prompts.py` (`alt-[` / `alt-]`, one prompt at a time from the last, prompts without output included), until a command runs or, with the zsh hook below, the command line is edited;
   - with `--typed`, the current prompt when it holds input. Input is detected as text below the prompt's first line: it fits a two-line prompt whose input line shows no prompt symbol (e.g. powerlevel10k without `prompt_char`), and misfires with a symbol such as `$ ` or `❯`;
   - else the last prompt whose output is not empty.
 - **Smart cursor positioning**: Positions at cursor location for vim/less windows, jumps to end for other content
@@ -272,6 +272,20 @@ map ctrl+shift+slash kitten /path/to/kittyx/kittens/companion.py close
 # Replaces the WM's alt+j/alt+k focus bindings (remove those from sway/i3)
 map alt+j kitten /path/to/kittyx/kittens/companion.py down
 map alt+k kitten /path/to/kittyx/kittens/companion.py up
+```
+
+Optionally, in `~/.zshrc`, void the `alt-space` prompt selection as soon as the command line is edited, so typed input wins over it (`--typed`):
+
+```zsh
+if [[ -n ${KITTY_WINDOW_ID-} ]]; then
+  function _kittyx_prompt_unselect() {
+    [[ $BUFFER == ${_kittyx_buffer-} ]] && return
+    typeset -g _kittyx_buffer=$BUFFER
+    print -n '\e]1337;SetUserVar=kittyx_prompt\a'
+  }
+  autoload -Uz add-zle-hook-widget
+  add-zle-hook-widget line-pre-redraw _kittyx_prompt_unselect
+fi
 ```
 
 ### Lazygit Configuration
