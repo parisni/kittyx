@@ -47,6 +47,8 @@ cat > "$tmpfile"
 # Blocks start at the shell integration prompt marks (OSC 133;A, output at 133;C). Pick
 # the prompt selected by kittens/prompts.py while no command ran since, else (--typed)
 # the current prompt if input follows its first line, else the last non-empty output.
+# kitty marks no prompt end (133;B): input starts on the last PS1 line, the lines above it
+# (multi-line prompt decorations) are dropped.
 if [[ "$cmd_mode" == true ]]; then
     selection=""
     if [[ -n "$window_id" ]]; then
@@ -63,6 +65,7 @@ if [[ "$cmd_mode" == true ]]; then
         {
             text[NR] = plain($0)
             if ($0 ~ /\033\]133;A(\033|\007)/) prompt[++np] = NR
+            else if (np && !output[np] && !secondary[np] && $0 ~ /\033\]133;A;k=s/) secondary[np] = NR
             else if (np && !output[np] && $0 ~ /\033\]133;C/) output[np] = NR
             if (np && output[np] && text[NR] ~ /[^[:space:]]/) has_output[np] = 1
         }
@@ -78,7 +81,10 @@ if [[ "$cmd_mode" == true ]]; then
             for (i = np; i >= 1 && !pick; i--) if (has_output[i]) pick = i
             if (!pick) pick = np
             last = pick < np ? prompt[pick + 1] - 1 : NR
-            for (i = prompt[pick]; i <= last; i++) print text[i]
+            ps1_end = secondary[pick] ? secondary[pick] - 1 : output[pick] ? output[pick] - 1 : last
+            first = prompt[pick]
+            for (i = ps1_end; i > prompt[pick]; i--) if (text[i] ~ /[^[:space:]]/) { first = i; break }
+            for (i = first; i <= last; i++) print text[i]
         }
     ' "$tmpfile" > "${tmpfile}.cmd"
     mv "${tmpfile}.cmd" "$tmpfile"
