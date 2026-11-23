@@ -27,7 +27,8 @@ Helix's design philosophy embraces simplicity without plugins, following Unix pr
 | `space-r` | Select | Replace selected text in current file | `kittyx-replace` |
 | `space-R` | Select | Replace selected text across project | `kittyx-replace` |
 | `ctrl-space` | Kitty | View scrollback buffer in Helix overlay | `kittyx-scrollback` |
-| `alt-space` | Kitty | View the output of the prompt visited with `scroll_to_prompt` (else the last one) in Helix overlay | `kittyx-scrollback` |
+| `alt-space` | Kitty | View a prompt and its output in Helix overlay: the selected one, else the typed one (`--typed`), else the last one with output | `kittyx-scrollback --cmd` |
+| `alt-[` / `alt-]` | Kitty | Select the previous / next prompt for `alt-space` and scroll it to the top | `kittens/prompts.py prev` / `next` |
 | `ctrl-/` | Kitty | Toggle a companion shell behind the current window | `kittens/companion.py` |
 | `ctrl-shift-/` | Kitty | Close the companion shell | `kittens/companion.py close` |
 | `alt-j` / `alt-k` | Kitty | Focus companion / parent, then the next window-manager window | `kittens/companion.py down` / `up` |
@@ -116,7 +117,10 @@ shadow-utils. Full pattern reference: the
 
 ### Scrollback Viewer
 - **Terminal scrollback integration**: View terminal scrollback buffer in Helix overlay
-- **Command output viewer**: View the output of the last visited prompt in Helix overlay, falling back to the last command output when the window id is passed as first argument
+- **Command output viewer**: With `--cmd <window id>`, view a prompt and its output in Helix overlay, cut from the scrollback at the shell integration prompt marks. It shows, in order:
+  - the prompt selected with `kittens/prompts.py` (`alt-[` / `alt-]`, one prompt at a time from the last, prompts without output included), until a command runs;
+  - with `--typed`, the current prompt when it holds input. Input is detected as text below the prompt's first line: it fits a two-line prompt whose input line shows no prompt symbol (e.g. powerlevel10k without `prompt_char`), and misfires with a symbol such as `$ ` or `❯`;
+  - else the last prompt whose output is not empty.
 - **Smart cursor positioning**: Positions at cursor location for vim/less windows, jumps to end for other content
 - **Custom keybindings**: Inherits your Helix config with added `q` key for force quit
 - **Fast temporary files**: Uses `/dev/shm` when available (falls back to `$TMPDIR` on macOS)
@@ -256,7 +260,10 @@ Add the following to your Kitty configuration file (`~/.config/kitty/kitty.conf`
 ```bash
 # Scrollback viewer with Helix
 map ctrl+space launch --type=overlay --title=current --stdin-source=@screen_scrollback kittyx-scrollback
-map alt+space launch --type=overlay --title=current --stdin-source=@last_visited_cmd_output kittyx-scrollback @active-kitty-window-id
+map alt+space launch --type=overlay --title=current --stdin-source=@screen_scrollback --stdin-add-formatting kittyx-scrollback --cmd @active-kitty-window-id
+# Prompt selection for alt+space; full-screen programs get the key passed as last argument
+map alt+[ kitten /path/to/kittyx/kittens/prompts.py prev alt+[
+map alt+] kitten /path/to/kittyx/kittens/prompts.py next alt+]
 
 # Companion shell (needs the stack layout; kittens run inside kitty, no remote control required)
 enabled_layouts stack

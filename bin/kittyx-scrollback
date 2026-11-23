@@ -26,22 +26,73 @@ edit_config() {
     awk "$1" "$configfile" > "${configfile}.tmp" && mv "${configfile}.tmp" "$configfile"
 }
 
-# kitty sends no stdin when the source is empty (e.g. no prompt visited yet), leaving
-# the overlay's tty: read the last command output of the window passed as $1 instead.
-if [[ -t 0 ]]; then
-    [[ -n "$1" ]] || exit 0
-    kitty @ get-text --match "id:$1" --extent last_cmd_output > "$tmpfile"
-else
-    cat > "$tmpfile"
+# --cmd [window id] [--typed]: show one prompt with its output, cut from a scrollback
+# sent with --stdin-add-formatting.
+cmd_mode=false
+typed=0
+window_id=""
+while (($#)); do
+    case "$1" in
+        --cmd) cmd_mode=true ;;
+        --typed) typed=1 ;;
+        *) window_id="$1" ;;
+    esac
+    shift
+done
+
+# kitty sends no stdin when the source is empty: cat would then wait on the overlay's tty.
+[[ -t 0 ]] && exit 0
+cat > "$tmpfile"
+
+# Blocks start at the shell integration prompt marks (OSC 133;A, output at 133;C). Pick
+# the prompt selected by kittens/prompts.py while no command ran since, else (--typed)
+# the current prompt if input follows its first line, else the last non-empty output.
+if [[ "$cmd_mode" == true ]]; then
+    selection=""
+    if [[ -n "$window_id" ]]; then
+        selection=$(kitty @ ls --match "id:$window_id" 2>/dev/null \
+            | jq -r '.[0].tabs[0].windows[0].user_vars.kittyx_prompt // empty' || true)
+    fi
+    awk -v selection="$selection" -v typed="$typed" '
+        function plain(s) {
+            gsub(/\033\][^\007\033]*(\007|\033\\)/, "", s)
+            gsub(/\033\[[0-9;:?<=>]*[ -\/]*[@-~]/, "", s)
+            gsub(/\r/, "", s)
+            return s
+        }
+        {
+            text[NR] = plain($0)
+            if ($0 ~ /\033\]133;A(\033|\007)/) prompt[++np] = NR
+            else if (np && !output[np] && $0 ~ /\033\]133;C/) output[np] = NR
+            if (np && output[np] && text[NR] ~ /[^[:space:]]/) has_output[np] = 1
+        }
+        END {
+            if (!np) { for (i = 1; i <= NR; i++) print text[i]; exit }
+            pick = 0
+            # "<prompts from the last>:<prompt count>": a new prompt voids the selection.
+            if (split(selection, sel, ":") == 2 && sel[2] + 0 == np && sel[1] + 0 < np)
+                pick = np - sel[1]
+            if (!pick && typed && !output[np]) {
+                for (i = prompt[np] + 1; i <= NR && !pick; i++) if (text[i] ~ /[^[:space:]]/) pick = np
+            }
+            for (i = np; i >= 1 && !pick; i--) if (has_output[i]) pick = i
+            if (!pick) pick = np
+            last = pick < np ? prompt[pick + 1] - 1 : NR
+            for (i = prompt[pick]; i <= last; i++) print text[i]
+        }
+    ' "$tmpfile" > "${tmpfile}.cmd"
+    mv "${tmpfile}.cmd" "$tmpfile"
 fi
 
 # Default position and flag to track if we got cursor data
 line_num=1
 has_cursor_data=false
+# The prompt opens on the first line.
+[[ "$cmd_mode" == true ]] && has_cursor_data=true
 
 # Detect if we're running inside an editor by checking all windows in current tab
 is_editor=false
-if [[ -n "$KITTY_WINDOW_ID" ]]; then
+if [[ "$cmd_mode" == false && -n "$KITTY_WINDOW_ID" ]]; then
     # Check all windows in the current tab for editor processes
     all_tab_processes=$(kitty @ ls | jq -r ".[] | .tabs[] | select(.windows[].id == $KITTY_WINDOW_ID) | .windows[].foreground_processes[]?.cmdline[0]" 2>/dev/null || echo "")
     
@@ -55,7 +106,7 @@ if [[ -n "$KITTY_WINDOW_ID" ]]; then
 fi
 
 # Parse KITTY_PIPE_DATA if available
-if [[ -n "$KITTY_PIPE_DATA" ]]; then
+if [[ "$cmd_mode" == false && -n "$KITTY_PIPE_DATA" ]]; then
     IFS=':' read -r scrolled_by coords linecol <<< "$KITTY_PIPE_DATA"
     
     if [[ -n "$coords" && -n "$scrolled_by" ]]; then
