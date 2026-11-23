@@ -26,8 +26,14 @@ edit_config() {
     awk "$1" "$configfile" > "${configfile}.tmp" && mv "${configfile}.tmp" "$configfile"
 }
 
-# Read stdin to temporary file
-cat > "$tmpfile"
+# kitty sends no stdin when the source is empty (e.g. no prompt visited yet), leaving
+# the overlay's tty: read the last command output of the window passed as $1 instead.
+if [[ -t 0 ]]; then
+    [[ -n "$1" ]] || exit 0
+    kitty @ get-text --match "id:$1" --extent last_cmd_output > "$tmpfile"
+else
+    cat > "$tmpfile"
+fi
 
 # Default position and flag to track if we got cursor data
 line_num=1

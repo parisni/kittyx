@@ -27,7 +27,7 @@ Helix's design philosophy embraces simplicity without plugins, following Unix pr
 | `space-r` | Select | Replace selected text in current file | `kittyx-replace` |
 | `space-R` | Select | Replace selected text across project | `kittyx-replace` |
 | `ctrl-space` | Kitty | View scrollback buffer in Helix overlay | `kittyx-scrollback` |
-| `alt-space` | Kitty | View last command output in Helix overlay | `kittyx-scrollback` |
+| `alt-space` | Kitty | View the output of the prompt visited with `scroll_to_prompt` (else the last one) in Helix overlay | `kittyx-scrollback` |
 | `ctrl-/` | Kitty | Toggle a companion shell behind the current window | `kittens/companion.py` |
 | `ctrl-shift-/` | Kitty | Close the companion shell | `kittens/companion.py close` |
 | `alt-j` / `alt-k` | Kitty | Focus companion / parent, then the next window-manager window | `kittens/companion.py down` / `up` |
@@ -116,7 +116,7 @@ shadow-utils. Full pattern reference: the
 
 ### Scrollback Viewer
 - **Terminal scrollback integration**: View terminal scrollback buffer in Helix overlay
-- **Command output viewer**: View last command output in Helix overlay  
+- **Command output viewer**: View the output of the last visited prompt in Helix overlay, falling back to the last command output when the window id is passed as first argument
 - **Smart cursor positioning**: Positions at cursor location for vim/less windows, jumps to end for other content
 - **Custom keybindings**: Inherits your Helix config with added `q` key for force quit
 - **Fast temporary files**: Uses `/dev/shm` when available (falls back to `$TMPDIR` on macOS)
@@ -256,7 +256,7 @@ Add the following to your Kitty configuration file (`~/.config/kitty/kitty.conf`
 ```bash
 # Scrollback viewer with Helix
 map ctrl+space launch --type=overlay --title=current --stdin-source=@screen_scrollback kittyx-scrollback
-map alt+space launch --type=overlay --title=current --stdin-source=@last_cmd_output kittyx-scrollback
+map alt+space launch --type=overlay --title=current --stdin-source=@last_visited_cmd_output kittyx-scrollback @active-kitty-window-id
 
 # Companion shell (needs the stack layout; kittens run inside kitty, no remote control required)
 enabled_layouts stack
