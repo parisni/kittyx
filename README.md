@@ -142,8 +142,9 @@ shadow-utils. Full pattern reference: the
 - **Window-manager agnostic**: lives inside kitty, so it works the same on
   Linux (sway/i3) and macOS
 - **Pair-aware focus**: `alt-j` goes from the parent to its companion and
-  `alt-k` back; past that edge (or without a companion) the kitten runs
-  `swaymsg`/`i3-msg focus down|up`, so these keys must not be bound in sway/i3
+  `alt-k` back, also from an overlay over either; past that edge (or without
+  a companion) the kitten runs `swaymsg`/`i3-msg focus down|up`, so these keys
+  must not be bound in sway/i3
 - **Discoverable**: tagged with the `kittyx_companion=<parent window id>` user
   variable, so other tools (e.g. dfzf) can list or target it
 

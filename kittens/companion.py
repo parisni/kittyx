@@ -23,6 +23,13 @@ def find_companion(tab, parent):
     return None
 
 
+def base_window(window):
+    # Overlays carry neither the companion var nor the parent id: act on the window they cover.
+    tab = window.tabref()
+    group = tab.windows.group_for_window(window) if tab is not None else None
+    return group.windows[0] if group else window
+
+
 def wm_focus(direction: str) -> None:
     # The kitty mapping replaces the window manager's focus binding, so past the
     # pair's edge the move is handed back to it; no-op elsewhere (e.g. macOS).
@@ -42,6 +49,8 @@ def wm_focus(direction: str) -> None:
 @result_handler(no_ui=True)
 def handle_result(args: list[str], answer: str, target_window_id: int, boss: Boss) -> None:
     window = boss.window_id_map.get(target_window_id)
+    if window is not None:
+        window = base_window(window)
     tab = window.tabref() if window is not None else None
     if tab is None:
         return
