@@ -23,11 +23,24 @@ def find_companion(tab, parent):
     return None
 
 
+def window_group(window):
+    tab = window.tabref()
+    return tab.windows.group_for_window(window) if tab is not None else None
+
+
 def base_window(window):
     # Overlays carry neither the companion var nor the parent id: act on the window they cover.
-    tab = window.tabref()
-    group = tab.windows.group_for_window(window) if tab is not None else None
-    return group.windows[0] if group else window
+    group = window_group(window)
+    if not group:
+        return window
+    return next((w for w in group if COMPANION_VAR in w.user_vars), group.windows[0])
+
+
+def focus(boss: Boss, window) -> None:
+    # Target the group's top window: kitty raises the focused window above its overlays.
+    group = window_group(window)
+    top = boss.window_id_map.get(group.active_window_id) if group else None
+    boss.set_active_window(top or window)
 
 
 def wm_focus(direction: str) -> None:
@@ -67,7 +80,7 @@ def handle_result(args: list[str], answer: str, target_window_id: int, boss: Bos
             return
         parent = boss.window_id_map.get(int(parent_id))
         if parent is not None:
-            boss.set_active_window(parent)
+            focus(boss, parent)
         elif action == "up":
             wm_focus("up")
         return
@@ -79,7 +92,7 @@ def handle_result(args: list[str], answer: str, target_window_id: int, boss: Bos
     elif action == "up" or (action == "down" and companion is None):
         wm_focus(action)
     elif companion is not None:
-        boss.set_active_window(companion)
+        focus(boss, companion)
     else:
         # --cwd=current: the parent's foreground process cwd (e.g. helix's project).
         boss.call_remote_control(window, (
