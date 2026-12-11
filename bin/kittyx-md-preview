@@ -89,9 +89,10 @@ if [[ $? -ne 0 ]]; then
   exit 1
 fi
 
-# ---------- Kill existing live-server on port 53921 ----------
+# ---------- Kill whatever listens on port 53921 ----------
+# Match by port, not by name: live-server runs as `node .../live-server.js`.
 echo "🛑 Killing existing live-server processes..."
-pkill -f "live-server --port" 2>/dev/null || true
+lsof -ti tcp:53921 -sTCP:LISTEN | xargs -r kill 2>/dev/null || true
 sleep 1  # give processes time to terminate
 
 # ---------- Start live-server ----------
